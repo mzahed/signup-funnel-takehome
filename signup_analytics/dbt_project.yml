@@ -1,0 +1,45 @@
+name: signup_analytics
+version: '1.0.0'
+config-version: 2
+
+profile: signup_analytics
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Medallion architecture: bronze (raw landing) -> silver (cleaned, conformed,
+# identity-resolved) -> gold (business-facing marts). Each layer maps to its
+# own schema in production.
+#
+# NOTE on materialization for this take-home:
+# The provided sandbox role can only SELECT from CANDIDATE_DB.RAW2; the only
+# writable namespace (USER$CANDIDATE_USER_2) is a "personal database" that
+# blocks both CREATE TABLE and CREATE VIEW. So everything is configured as
+# `ephemeral` — dbt compiles each model into a CTE inlined into its consumers,
+# and `dbt compile` produces a runnable SELECT for the final mart.
+#
+# In a real warehouse the materialization plan would be:
+#   bronze: pipeline-owned table (Snowpipe-fed); not modeled in dbt at all
+#   silver: views (or incremental tables for high-volume streams)
+#   gold:   tables — gold_signup_funnel as incremental partitioned by cohort_day
+
+models:
+  signup_analytics:
+    bronze:
+      +materialized: ephemeral
+      +schema: bronze
+    silver:
+      +materialized: ephemeral
+      +schema: silver
+    gold:
+      +materialized: ephemeral
+      +schema: gold

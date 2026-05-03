@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: gold_signup_funnel
+    description: |
+      Production-ready funnel mart. One row per resolved person, wide format:
+      every funnel step has a boolean flag and a "first reached" timestamp.
+      A PM can compute step conversion as
+        count_if(reached_step_n)::float / count_if(reached_step_{n-1}).
+    columns:
+      - name: person_id
+        description: "Stable identity (user_id when known, else stitched, else anon_id)."
+        tests:
+          - not_null
+          - unique
+      - name: cohort_day
+        description: "Day of first signup_started or first landing if never started."
+      - name: signup_revenue_usd
+        description: "Self-reported revenue at signup. Coalesced from props.rev / props.revenue."
+
+  - name: gold_dim_user
+    description: |
+      One row per signed-up user (signup_completed observed). Excludes purely
+      anonymous traffic. Joinable to gold_signup_funnel on person_id = user_id.
+    columns:
+      - name: user_id
+        tests:
+          - not_null
+          - unique
+      - name: signed_up_at
+        tests:
+          - not_null

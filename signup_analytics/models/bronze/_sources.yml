@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: raw_product
+    database: CANDIDATE_DB
+    schema: RAW2
+    description: "Raw frontend product event stream landed as JSON in Snowflake."
+    tables:
+      - name: RAW_PRODUCT_EVENTS
+        description: |
+          One row per emitted frontend event. Top-level columns are EVENT_ID, EVENT_TIMESTAMP, PAYLOAD (VARIANT).
+          The payload contains: event (name), session_id, anon_id, user_id, and a nested props object whose
+          shape varies by event name and (currently) by frontend code path.
+        columns:
+          - name: EVENT_ID
+            description: "Per-event UUID. Confirmed unique across the table."
+            tests:
+              - not_null
+              - unique
+          - name: EVENT_TIMESTAMP
+            description: "Server-receive timestamp of the event (TIMESTAMP_LTZ)."
+            tests:
+              - not_null
+          - name: PAYLOAD
+            description: "JSON variant; see model bronze/bronze_product_events for the canonical landing zone."

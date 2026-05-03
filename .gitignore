@@ -1,0 +1,26 @@
+# Python virtualenv
+.venv/
+
+# dbt build artifacts
+**/target/
+**/dbt_packages/
+**/logs/
+.user.yml
+
+# Local dbt profile (should live in ~/.dbt/profiles.yml, but never check in if it lands here)
+profiles.yml
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+
+# Environment files
+.env
+.env.*

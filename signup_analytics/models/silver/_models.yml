@@ -1,0 +1,89 @@
+version: 2
+
+models:
+  - name: silver_events_flat
+    description: |
+      Flattened, type-cast, name-normalized event stream. One row per raw event_id.
+      First silver model — handles JSON unpack, type coercion, name canonicalization,
+      revenue field unification.
+    columns:
+      - name: event_id
+        description: "Stable per-event UUID; primary key."
+        tests:
+          - not_null
+          - unique
+      - name: event_timestamp
+        tests:
+          - not_null
+      - name: event_name
+        description: "Canonical event name. signup_complete has been folded into signup_completed."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - view_page
+                - signup_started
+                - email_entered
+                - plan_selected
+                - payment_entered
+                - signup_completed
+                - login
+                - feature_used
+                - purchase
+      - name: event_name_raw
+        description: "Original event name before normalization — kept for governance/audit."
+      - name: session_id
+        description: "Frontend-issued session id. Mostly populated; ~8 rows have null."
+      - name: anon_id
+        description: "Pre-signup anonymous identifier. Present on pre-signup events and on signup_completed."
+      - name: user_id
+        description: "Authenticated user id. Present on post-signup events and on signup_completed."
+      - name: revenue_usd
+        description: "Revenue in USD, coalesced from props.revenue or props.rev."
+      - name: is_work_email
+        description: "Boolean coerced from string-typed payload value."
+
+  - name: silver_identity_map
+    description: |
+      One row per (anon_id, user_id) bridge observed in the event stream.
+      Sourced from signup_completed (top-level identifiers) and login (props.previous_anon_id).
+    columns:
+      - name: anon_id
+        tests:
+          - not_null
+      - name: user_id
+        tests:
+          - not_null
+
+  - name: silver_events_deduped
+    description: |
+      Race-condition-deduped event stream. Keeps the earliest event per
+      (actor_id, event_name, session_id) tuple.
+    columns:
+      - name: event_id
+        tests:
+          - not_null
+          - unique
+
+  - name: silver_events_resolved
+    description: |
+      Canonical silver output. Deduped events with a stable person_id resolved
+      across the anon→auth boundary. `identity_source` flags how person_id was derived.
+      Downstream gold marts should consume this model.
+    columns:
+      - name: event_id
+        tests:
+          - not_null
+          - unique
+      - name: person_id
+        tests:
+          # Warn — not fail — because a small handful of events legitimately
+          # arrive with no identifier of any kind. They should be visible in
+          # this layer for governance but get filtered out in the gold mart.
+          - not_null:
+              config:
+                severity: warn
+      - name: identity_source
+        tests:
+          - accepted_values:
+              values: [authenticated, stitched_via_bridge, anonymous, unidentified]
